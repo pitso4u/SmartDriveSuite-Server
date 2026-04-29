@@ -1,0 +1,19 @@
+{
+  "username": "janedoe123",
+  "password": "anotherPass456",
+  "full_name": "Jane Doe",
+  "date_of_birth": "2001-02-02",
+  "email": "jane.doe@example.com",
+  "address": "456 Side St",
+  "contact_number": "0987654321",
+  "active_package_id": null,
+  "id_number": "2345678901234",
+  "gender": "Female",
+  "emergency_contact": "0123456789",
+  "preferred_language": "English",
+  "previous_experience": false,
+  "package_type": "Basic",
+  "notes": "First time",
+  "status": "Active",
+  "profile_photo": null
+} 

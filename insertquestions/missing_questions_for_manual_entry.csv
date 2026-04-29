@@ -1,0 +1,43 @@
+test_id,question_number,missing_options,question_text,current_option_a,current_option_b,current_option_c
+TEST1,12,A,"What is the minimum safe following distance to maintain when following another vehicle? A.. Five meters at 1100km//h..",,A distance determined by means of the two second rule.,A driver may drive as close as possible so that overtaking will be easier.
+TEST1,16,B,"The Driver of a vehicle shall not cross a public road unless…",The road is clear for a sufficient distance to allow him/her to cross the road without obstructing or endangering any traffic.,,B.He/she looks in the rear view mirror. C.He/she looks & signals his/her intentions and then moves onto roadway.
+TEST1,18,B,"When is overtaking prohibited?",When driving on multi-lane roadway. B.. When aproaching any place where visibility is por..,,When driving at night.
+TEST1,19,A,"What type of heavy motor vehicles or combination of motor vehicles are restricted to travel at a maximum speed of 80km/h? A.. Any heavy motor vehicle carying gods..",,Only vehicles carrying goods which belong to the government and traffic police.,An articulated motor vehicle of which the gross combination mass of truck exceeds 9000 kg.
+TEST1,20,B,"What type of brakes must be fitted on a heavy motor vehicle?",Service brakes only. B.. Parking brakes only..,,"Service brakes, parking brakes and emergency brakes."
+TEST1,21,B,"Which one of the statements is correct?",The driver is not responsible for any liquid or grease which may spill onto the road way. B.. The driver must only ensure that fuel does not spill onto the roadway.,,"The driver of a vehicle may not wilfully Allow Any fuel, oil, grease or other flammable or offensive matter to be deposited onto the roadway."
+TEST1,22,A,"background of temporary signs is usually… A..Red..",,Yellow.,White.
+TEST1,31,A,"When must the parking lamps of a vehicle be switched on when you park it. A.. When visibility is por..",,After sunset and when parked more than 12 m from a lighted street lamp.,When driving in mist or fog.
+TEST1,33,B,"No person shall stop a heavy motor vehicle on a freeway except…",To pick up passengers. B.. In compliance with a road trafic sign..,,To make way for cattle herds crossing the roadway.
+TEST1,34,B,"What is the requirement of a driver when entering a public road?",The driver must always stop before entering. B.. The driver Shal not enter a public road unless it can be done safely for him/herself and other traffic.,,The driver does not always have to slow down before entering or crossing a public road.
+TEST1,37,"B, C","What is the purpose of the gear lever?",To drive down a steep. B.. To select the apropriate gear.. C.. To Asist in Braking..,,
+TEST1,53,B,"You May…",Allow your passengers to give hand signals. B.. Hold your pet on your lap whilst driving.,,Put your arm out of the window only to give legal hand signals.
+TEST1,57,B,"A temporary sign…",Is not as important as permanent a sign. B.. Has the same legal significance as a permanent sign.,,May be ignored.
+TEST1,68,B,"Which of the following is correct?",There are no restrictions regarding exhaust silencer. B.. Oil may not drip onto the exhaust silencer.,,"Providing that oil, other flammable liquid or material is not excessive, it may drip onto the exhaust silencer."
+TEST2,1,A,"When driving on the public road, you should always…. A.. Have a reasonable consideration for other road users.",,Drive at 60km/h.,Look out for traffic officers.
+TEST2,8,A,"What is the maximum period of time a vehicle may be parked in one place on a road outside urban area? A.. 77 days..",,24 hours.,48 hours.
+TEST2,10,A,"What type of brakes must be fitted on a heavy motor vehicle? A.. Parking brakes..",,,"Service brakes, parking brakes and emergency brakes.",Emergency brakes.
+TEST2,27,A,"You may not:… (i). Run the engine of your vehicle unattended (i). Use your vehicle without a cap on the fuel tank (iii). Spin the wheels of your vehicle when pulling off A.. None of the above are alowed..",,(i) & (iii) are allowed.,All of the above are allowed.
+TEST2,30,A,"What type of heavy motor vehicles or combination of motor vehicles are restricted to travel at a maximum speed of 80km/h? A.. Any heavy motor vehicle carying gods..",,Only vehicles carrying goods which belong to the government and traffic police.,An articulated motor vehicle of which the gross combination mass of truck exceeds 9000 kg.
+TEST2,34,A,"A vehicle without …… is not allowed on a public road. A.. A clutch..",,An efficient exhaust silencer.,A loud stereo.
+TEST2,36,B,"When must the parking lamps of a vehicle be switched on when you park it?",When visibility is poor. B.. After sunset and when parked more than 12 m from a lighted street lamp.,,When driving in mist or fog.
+TEST2,39,B,"Trailers of which the gross vehicle mass does not exceed 100kg…",Shall be fitted with yellow reflective material to the sides only. B.. Shal be fited with yelow reflective material to the sides and the rear of the vehicle.,,Are not required to fit reflective material.
+TEST2,44,B,"when the vehicle in front of you suddenly stops, you can…",Stop while swerving.,,Stop without swerving.
+TEST3,8,A,"a vehicle may be parked in one place on a road outside urban area? A..77 days..",,24 hours.,48 hours.
+TEST3,25,"A, B","You may overtake another vehicle on the left-hand side.. (i). When that vehicle is going to turn right and the road is wide enough. (i). Where the road has two lanes for traffic in the same direction. ((iii)).. If a trafic oficer instructs you to do so.. A.Only (i) is correct. B.(i) and (iii) are correct.",,,All the above are correct.
+TEST3,28,A,"When may you legally stop your vehicle….. A.. 44 m from a tunel..",,6 m from a railway crossing reserve.,4 m from a pedestrian crossing.
+TEST3,62,A,"tread depth for your tyres? A..00,,7755m..",,1m.,"1,5m."
+TEST4,32,A,"tread depth for your tyres? A..00,,7755m..",,1m.,"1,5m."
+TEST4,56,B,"What is the proper procedure when encountering an emergency vehicle that is sounding its siren?",Flash your headlight to warn other trafic..,,B.Give the right of way to the emergency vehicle. C.Switch on your vehicle's emergency lights and sound your horn.
+TEST4,60,A,"vehicle's dim lights are permitted to shine? A.. 4455m..",,100m.,150m.
+TEST5,42,"A, B","When is it permissible to overtake a vehicle that has stopped at a pedestrian crossing? A.When it is safe to do so. B..When pedestrians are halfway across the roadway.",,,It is not permissible to pass a vehicle which has stopped at a pedestrian crossing.
+TEST5,60,A,"vehicle may be towed with rope? A..6600 km//h..",,45 km/h.,30 km/h.
+TEST5,62,B,"What is the proper procedure when encountering an emergency vehicle that is sounding its siren?",Flash your headlight to warn other trafic..,,B.Give the right of way to the emergency vehicle. C.Switch on your vehicle's emergency lights and sound your horn.
+
+
+
+
+
+
+
+
+

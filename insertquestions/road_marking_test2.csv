@@ -1,0 +1,9 @@
+test_id,question_number,category,question_text,correct_option,image_path,option_a,option_b,option_c,notes
+TEST2,4,rules,Which is the correct reaction when approaching this road marking?,,,Yield to traffic from the right..,Yield for traffic from the left.,Yield right of way for any vehicle which crosses any yield sign before you.,
+TEST2,9,rules,This road marking warns the driver that……….,,,There is a speed hump in the road.,There is a pedestrian crosing ahead.,There is a railway crossing ahead.,
+TEST2,14,rules,How should drivers react when they come across this road marking? A.. Give right of way to other trafic..,,,,Follow the correct route in the intersection.,Lookout for pedestrians.,
+TEST2,19,rules,This road marking indicates to the road user that…,,,Children ahead.,Cyclists crossing or who wants to cross the road.,Pedestrians ahead.,
+TEST2,24,rules,What does road marking RTM 1 in the sketch show?,,,Car A must stop before this line.,Car A must reduce sped and drive when safe.,Car B may pass car A if there are no other vehicles in the intersection.,
+TEST2,32,rules,"When directly behind another vehicle, the appropriate reaction to this road marking is to…",,,Slow down and maintain a safe folowing distance behind slow moving traffic.,Pass when no traffic approaching.,Slow down and pass slow traffic when its safe to do so.,
+TEST2,58,rules,This road marking warns the road user there is ……,,,A stop sign ahead.,A yield sign ahead.,A barrier line ahead.,
+TEST2,63,rules,This road marking is known as …,,,Block pedestrian crossing markings. B.. Motor cycle crosing..,,Block crossing for cyclists.,

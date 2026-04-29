@@ -1,0 +1,6 @@
+test_id,question_number,category,question_text,correct_option,image_path,option_a,option_b,option_c,notes
+TEST4,4,rules,The road marking indicates that….,,,The vehicle must not cross or stop over the markings.,There are parking bays alongside the road.,Right of way must be yielded to pedestrians crossing the road.,
+TEST4,13,rules,What does road marking RTM 1 in the sketch show?,,,Car A must stop before this line.,Car A must reduce sped and drive when safe.,Car B may pass car A if there are no other vehicles in the intersection.,
+TEST4,17,rules,The road marking below tells you that….,,,Vehicles on the other side are travelling towards you.,You must not cros the lines or drive on the right hand side of the lines.,The lanes are for traffic travelling in the same direction.,
+TEST4,24,rules,This road marking informs drivers that….,,,There are multiple white arrows on the roadway.,There are mandatory direction arrows ahead.,They can change lanes as they wish.,
+TEST4,61,rules,The road marking warn the drivers that….,,,There is a boom control ahead.,"They must turn, there is fire on the road..",The roadway beyond the sign is temporarily closed to all traffic.,

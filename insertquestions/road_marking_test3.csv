@@ -1,0 +1,10 @@
+test_id,question_number,category,question_text,correct_option,image_path,option_a,option_b,option_c,notes
+TEST3,4,rules,Which is the correct reaction when approaching this road marking?,,,Yield to traffic from the right.,Yield for traffic from the left.,Yield right of way for any vehicle which crosses any yield sign before you.,
+TEST3,10,rules,This road marking warns the driver that…,,,There is a speed hump in the road..,There is a pedestrian crossing ahead.,There is a railway crossing ahead.,
+TEST3,13,rules,This road marking is known as….,,,Stopping line.,A yield line marking..,Pedestrian line.,
+TEST3,14,rules,What does this road marking warn drivers about?,,,Railway crosing ahead..,Pedestrian crossing ahead.,Stop sign ahead.,
+TEST3,15,rules,These road markings….,,,The lines where pedestrians cross at an intersection.,The lines that show another traffic lane.,The lines for stopping a vehicle.,
+TEST3,32,rules,This road marking warns the road user there is …,,,A stop sign ahead..,A yield sign ahead.,A barrier line ahead.,
+TEST3,34,rules,This road marking….,,,Is reserved for fast vehicles on the roadway.,Divides the road into two lanes.,Allow animals to pass.,
+TEST3,49,rules,The road marking indicates that….,,,The vehicle must not cross or stop over the markings.,There are parking bays alongside the road.,Right of way must be yielded to pedestrians crossing the road.,
+TEST3,60,rules,What does road marking RTM 1 in the sketch show?,,,Car A must stop before this line.,Car a must reduce sped and drive when safe.,Car b may pass car a if there are no other vehicles in the intersection.,

@@ -1,0 +1,7 @@
+test_id,question_number,category,question_text,correct_option,image_path,option_a,option_b,option_c,notes
+TEST1,8,rules,This road marking warns the road user that…,,,The right lane is a one way.,The right lane is a reversible lane.,No overtaking is allowed.,
+TEST1,10,rules,This road marking indicates to the road user that…,,,"No overtaking. B.. He//she may overtake other vehicles, but only if it is safe to do so.",,Reversing is not permissible.,
+TEST1,14,rules,This road Marking indicates…,,,An Area set aside for use by disabled persons. B.. That no disabled persons are alowed..,,The driver should be on the lookout for persons in wheelchairs.,
+TEST1,17,rules,This road marking warns the road user that…,,,The road will split.,The right lane may be used by vehicles in the opposite directions at different times.,No overtaking is allowed.,
+TEST1,42,rules,"When directly behind another vehicle, the appropriate reaction to this road marking is to…",,,Slow down and maintain a safe following distance behind slow moving trafic..,Pass when no traffic approaching.,Slow down and pass slow traffic when it is safe to do so.,
+TEST1,65,rules,This road marking warns the driver that….,,,There is a pedestrian crosing ahead..,There is a level crossing ahead.,There is a speed hump in the road.,

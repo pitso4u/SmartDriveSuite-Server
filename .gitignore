@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+admin-app/node_modules/
+*/node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+private_key.pem
+server_cert.*
+*.key
+*.p12
+*.pfx
+
+# Logs and crash dumps
+logs/
+*.log
+hs_err_pid*.log
+replay_pid*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime uploads and local data
+uploads/
+smartdrive_db_backup.sql
+*.sqlite
+*.sqlite3
+*.db
+
+# Build outputs and packaged binaries
+dist/
+build/
+coverage/
+portable-bundle/
+SmartDriveSuite-Server.exe
+*.exe
+*.apk
+*.aab
+*.class
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.expo/
+.gradle/
+
+# Python/local tooling
+__pycache__/
+*.pyc
+pdf_converter_env/

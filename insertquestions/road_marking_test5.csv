@@ -1,0 +1,6 @@
+test_id,question_number,category,question_text,correct_option,image_path,option_a,option_b,option_c,notes
+TEST5,8,rules,The road marking indicates that….,,,The driver has to park 50m of the kerb line.,The driver has to park wholly within the lines defining the parking bay.,He/she has to park partially within the lines defining the parking bay.,
+TEST5,10,rules,This road marking….,,,Divides the road into two lanes..,Is only found in a parking area.,Shows that overtaking is not allowed.,
+TEST5,15,rules,These road markings……….,,,The lines where pedestrians cros at an intersection..,The lines that show another traffic lane.,The lines for stopping a vehicle.,
+TEST5,38,rules,The road marking indicates that ….,,,Parking is reserved for loading vehicles only.,Parking is reserved for low vehicles only.,Parking is reserved for long vehicle only.,
+TEST5,45,rules,The road marking below is known as….,,,A box junction marking.,Exclusive parking bay marking.,Disabled persons parking marking.,

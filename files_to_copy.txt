@@ -1,0 +1,28 @@
+FILES THAT NEED TO BE COPIED TO REMOTE SERVER (192.168.0.182)
+================================================================
+
+CRITICAL ROUTE FILES:
+1. routes/learnersRoutes.js          - Contains new stats endpoints (/api/learners/stats/summary)
+2. routes/instructorsRoutes.js       - Contains new stats and bulk operations (/api/instructors/stats/summary)
+3. routes/dashboardRoutes.js         - Contains dashboard endpoints (/api/dashboard/*)
+4. routes/scheduleRoutes.js          - Contains dual-workflow scheduling
+5. routes/questionsRoutes.js         - Contains questions endpoints (/api/questions)
+
+SUPPORTING FILES:
+6. admin-app/src/lib/api.js          - Frontend API client (already updated on this laptop)
+7. admin-app/vite.config.js          - Frontend proxy config (already updated on this laptop)
+
+INSTRUCTIONS:
+1. Copy the 5 route files listed above to the remote server
+2. Replace the existing files on the remote server
+3. Restart the backend server on 192.168.0.182
+4. Test the endpoints from the frontend
+
+CURRENT STATUS:
+- Frontend: Running on localhost:3001 ✅
+- Network: Connectivity to 192.168.0.182:3003 confirmed ✅
+- Backend: Running but with outdated routes ❌
+- Solution: Copy updated route files to remote server
+
+
+
