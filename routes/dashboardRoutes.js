@@ -22,6 +22,43 @@ const getSingleValue = (rows, key, fallback = 0) => {
     return safeNumber(rows[0][key], fallback);
 };
 
+const round = (value, decimals = 1) => {
+    const numeric = safeNumber(value, 0);
+    return Number(numeric.toFixed(decimals));
+};
+
+const percentage = (part, total, decimals = 1) => {
+    const numericTotal = safeNumber(total, 0);
+    if (numericTotal <= 0) {
+        return 0;
+    }
+    return round((safeNumber(part, 0) / numericTotal) * 100, decimals);
+};
+
+const getDateCondition = (column, range = 'today') => {
+    switch (range) {
+        case 'week':
+            return `${column} >= DATE_TRUNC('week', CURRENT_DATE)::date`;
+        case 'month':
+            return `${column} >= DATE_TRUNC('month', CURRENT_DATE)::date`;
+        case 'quarter':
+            return `${column} >= DATE_TRUNC('quarter', CURRENT_DATE)::date`;
+        case 'today':
+        default:
+            return `${column} = CURRENT_DATE`;
+    }
+};
+
+const safeDashboardQuery = async (label, sql, fallback = {}) => {
+    try {
+        const result = await query(sql);
+        return result.rows[0] || fallback;
+    } catch (error) {
+        console.warn(`Dashboard KPI query failed for ${label}:`, error.message);
+        return fallback;
+    }
+};
+
 // Get total number of learners
 router.get('/total', async (req, res) => {
     try {
@@ -98,6 +135,180 @@ router.get('/stats', async (req, res) => {
     } catch (error) {
         console.error('Error fetching dashboard stats:', error);
         res.status(500).json({ message: 'Internal Server Error' });
+    }
+});
+
+// Operational KPI dashboard
+router.get('/kpis', async (req, res) => {
+    const allowedRanges = new Set(['today', 'week', 'month', 'quarter']);
+    const range = allowedRanges.has(req.query.range) ? req.query.range : 'today';
+
+    try {
+        const [
+            payments,
+            enrollments,
+            cashup,
+            vehicleLogs,
+            vehicles,
+            schedules,
+            notifications,
+            testBookings
+        ] = await Promise.all([
+            safeDashboardQuery('payments', `
+                SELECT
+                    COALESCE(SUM(amount), 0) AS revenue,
+                    COUNT(*) AS payment_count,
+                    COUNT(*) FILTER (WHERE receipt_number IS NOT NULL AND receipt_number <> '') AS receipt_count,
+                    AVG(amount) AS average_transaction
+                FROM payments
+                WHERE ${getDateCondition('payment_date', range)}
+                  AND COALESCE(is_duplicate, false) = false
+            `),
+            safeDashboardQuery('enrollments', `
+                SELECT
+                    COUNT(*) AS enrollment_count,
+                    COUNT(*) FILTER (WHERE package_id IS NOT NULL) AS package_count,
+                    COALESCE(SUM(total_amount), 0) AS total_amount,
+                    COALESCE(SUM(amount_paid), 0) AS amount_paid,
+                    COUNT(*) FILTER (WHERE COALESCE(amount_paid, 0) < COALESCE(total_amount, 0)) AS outstanding_count,
+                    COALESCE(SUM(GREATEST(COALESCE(total_amount, 0) - COALESCE(amount_paid, 0), 0)), 0) AS outstanding_balance
+                FROM enrollments
+                WHERE ${getDateCondition('enrollment_date', range)}
+            `),
+            safeDashboardQuery('daily_cashup', `
+                SELECT
+                    COUNT(*) AS cashup_count,
+                    COUNT(*) FILTER (WHERE reconciled = true) AS reconciled_count,
+                    COALESCE(SUM(ABS(COALESCE(variance, 0))), 0) AS total_variance
+                FROM daily_cashup
+                WHERE ${getDateCondition('cashup_date', range)}
+            `),
+            safeDashboardQuery('daily_vehicle_logs', `
+                SELECT
+                    COUNT(*) AS log_count,
+                    COUNT(*) FILTER (WHERE closing_km IS NOT NULL) AS completed_logs,
+                    COUNT(DISTINCT vehicle_id) AS used_vehicles
+                FROM daily_vehicle_logs
+                WHERE ${getDateCondition('log_date', range)}
+            `),
+            safeDashboardQuery('vehicles', `
+                SELECT
+                    COUNT(*) AS total_vehicles,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) IN ('active', 'available', 'in_use')) AS active_vehicles
+                FROM vehicles
+            `),
+            safeDashboardQuery('schedule', `
+                SELECT
+                    COUNT(*) AS schedule_count,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'canceled', 'no show')) AS valid_schedules,
+                    COUNT(*) FILTER (WHERE created_at::date < session_date::date) AS advanced_bookings,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) IN ('cancelled', 'canceled', 'rescheduled')) AS schedule_changes
+                FROM schedule
+                WHERE ${getDateCondition('session_date', range)}
+            `),
+            safeDashboardQuery('notifications', `
+                SELECT
+                    COUNT(*) AS notification_count,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) = 'sent') AS sent_count,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) = 'failed') AS failed_count
+                FROM notifications
+                WHERE ${getDateCondition('sent_date::date', range)}
+            `),
+            safeDashboardQuery('test_bookings', `
+                SELECT
+                    COUNT(*) AS test_count,
+                    COUNT(*) FILTER (WHERE instructor_approved = true AND office_consultation_completed = true) AS approved_count,
+                    COUNT(*) FILTER (WHERE result = 'Pass') AS passed_count
+                FROM test_bookings
+                WHERE ${getDateCondition('test_date', range)}
+            `)
+        ]);
+
+        const revenue = safeNumber(payments.revenue);
+        const paymentCount = parseCount(payments.payment_count);
+        const receiptCount = parseCount(payments.receipt_count);
+        const totalAmount = safeNumber(enrollments.total_amount);
+        const amountPaid = safeNumber(enrollments.amount_paid);
+        const enrollmentCount = parseCount(enrollments.enrollment_count);
+        const packageCount = parseCount(enrollments.package_count);
+        const cashupCount = parseCount(cashup.cashup_count);
+        const reconciledCount = parseCount(cashup.reconciled_count);
+        const logCount = parseCount(vehicleLogs.log_count);
+        const completedLogs = parseCount(vehicleLogs.completed_logs);
+        const totalVehicles = parseCount(vehicles.total_vehicles);
+        const usedVehicles = parseCount(vehicleLogs.used_vehicles);
+        const scheduleCount = parseCount(schedules.schedule_count);
+        const validSchedules = parseCount(schedules.valid_schedules);
+        const advancedBookings = parseCount(schedules.advanced_bookings);
+        const notificationCount = parseCount(notifications.notification_count);
+        const sentCount = parseCount(notifications.sent_count);
+
+        const alerts = [];
+        const outstandingCount = parseCount(enrollments.outstanding_count);
+        if (outstandingCount > 0) {
+            alerts.push({
+                severity: 'medium',
+                title: 'Outstanding balances',
+                message: `${outstandingCount} account(s) still have unpaid balances for this range.`,
+                time: 'Now'
+            });
+        }
+        if (parseCount(notifications.failed_count) > 0) {
+            alerts.push({
+                severity: 'high',
+                title: 'Failed notifications',
+                message: `${parseCount(notifications.failed_count)} notification(s) failed to send.`,
+                time: 'Now'
+            });
+        }
+        if (logCount > completedLogs) {
+            alerts.push({
+                severity: 'medium',
+                title: 'Open vehicle logs',
+                message: `${logCount - completedLogs} vehicle log(s) still need closing odometer entries.`,
+                time: 'Now'
+            });
+        }
+
+        res.json({
+            success: true,
+            data: {
+                range,
+                cashReconciliationAccuracy: cashupCount ? percentage(reconciledCount, cashupCount) : 100,
+                paymentCollectionRate: totalAmount ? percentage(amountPaid, totalAmount) : 100,
+                odometerCompletionRate: logCount ? percentage(completedLogs, logCount) : 100,
+                scheduleAccuracyRate: scheduleCount ? percentage(validSchedules, scheduleCount) : 100,
+                vehicleUtilizationRate: totalVehicles ? percentage(usedVehicles, totalVehicles) : 0,
+                notificationDeliveryRate: notificationCount ? percentage(sentCount, notificationCount) : 100,
+                receiptIssuanceRate: paymentCount ? percentage(receiptCount, paymentCount) : 100,
+                bankingCompletionRate: cashupCount ? percentage(reconciledCount, cashupCount) : 100,
+                dailyRevenue: round(revenue, 2),
+                dailyRevenueTarget: 0,
+                outstandingBalance: round(enrollments.outstanding_balance, 2),
+                outstandingCount,
+                avgTransactionValue: round(payments.average_transaction, 2),
+                packageConversionRate: enrollmentCount ? percentage(packageCount, enrollmentCount) : 0,
+                advancedBookingRate: scheduleCount ? percentage(advancedBookings, scheduleCount) : 0,
+                scheduleChangeFrequency: parseCount(schedules.schedule_changes),
+                avgResponseTime: 0,
+                missingOdometerEntries: Math.max(logCount - completedLogs, 0),
+                idleTimeReduction: 0,
+                maintenanceOnTime: 100,
+                dataAccuracy: round(([
+                    cashupCount ? percentage(reconciledCount, cashupCount) : 100,
+                    logCount ? percentage(completedLogs, logCount) : 100,
+                    paymentCount ? percentage(receiptCount, paymentCount) : 100
+                ].reduce((sum, value) => sum + value, 0)) / 3),
+                studentSatisfaction: 0,
+                complaintResolutionTime: 0,
+                pendingTestApprovals: Math.max(parseCount(testBookings.test_count) - parseCount(testBookings.approved_count), 0),
+                testPassRate: parseCount(testBookings.test_count) ? percentage(testBookings.passed_count, testBookings.test_count) : 0,
+                alerts
+            }
+        });
+    } catch (error) {
+        console.error('Error fetching dashboard KPIs:', error);
+        res.status(500).json({ success: false, message: 'Failed to fetch dashboard KPIs' });
     }
 });
 
