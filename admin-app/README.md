@@ -1,237 +1,204 @@
-# Server Admin Dashboard
+# SmartDriveSuite Admin App
 
-A comprehensive React-based admin dashboard for managing the MasterCreatorSDTS server endpoints.
+React/Vite admin dashboard for managing SmartDriveSuite learners, instructors,
+schedules, questions, progress, packages, vehicles, finance, lesson tracking,
+active sessions, QR testing, and system settings.
 
-## Features
+The app is designed for local/private-network use with the SmartDriveSuite API
+server in the parent `Server` folder.
 
-- **Dashboard Overview**: Real-time statistics and charts
-- **Learner Management**: CRUD operations for learner accounts
-- **Instructor Management**: Manage instructor profiles and assignments
-- **Schedule Management**: Handle training schedules and appointments
-- **Question Management**: Manage training questions and assessments
-- **Progress Tracking**: Monitor learner progress and performance
-- **Package Management**: Handle learner packages and subscriptions
-- **Controls Management**: Manage training controls and exercises
-- **Signs Management**: Handle traffic signs and road markings
-- **Rules Management**: Manage traffic rules and regulations
-- **Settings**: Configure system settings and preferences
+## Requirements
 
-## Tech Stack
+- Node.js and npm.
+- SmartDriveSuite Server running on port `3003`.
+- Browser access to the admin app on port `3001`.
+- Devices on the same LAN/Wi-Fi when using automatic server discovery.
 
-- **Frontend**: React 18 with Vite
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
-- **Charts**: Recharts
-- **HTTP Client**: Axios
-- **Notifications**: React Hot Toast
-- **Forms**: React Hook Form
-- **Routing**: React Router DOM
+## Install
 
-## Installation
-
-1. Navigate to the admin app directory:
-```bash
-cd Server/admin-app
-```
-
-2. Install dependencies:
-```bash
+```powershell
+cd C:\Users\Soets\OneDrive\Desktop\SmartDriveSuite\Server\admin-app
 npm install
 ```
 
-3. Start the development server:
-```bash
+## Run
+
+Start only the admin app:
+
+```powershell
 npm run dev
 ```
 
-The admin app will be available at `http://localhost:3001`
+Open:
 
-## Configuration
-
-### Dynamic Server IP Discovery
-
-The admin app features **automatic server discovery** that handles dynamic IP address changes. When you first login:
-
-1. **Automatic Discovery**: Click "Auto-Discover Server" to automatically scan and find the server
-2. **Manual Entry**: Or manually enter the server IP address if you know it
-
-The server IP is stored in localStorage and automatically used for all API requests. You can change it anytime from **Settings → Network & Server**.
-
-### Development Proxy (Optional)
-
-For development, you can optionally set the `VITE_SERVER_IP` environment variable:
-
-```bash
-VITE_SERVER_IP=192.168.0.153 npm run dev
+```text
+http://localhost:3001
 ```
 
-This sets the Vite proxy target, but the app will still use runtime auto-discovery for API calls.
+You can also use the launcher:
 
-See [NETWORK_CONFIGURATION.md](NETWORK_CONFIGURATION.md) for detailed information about network setup and troubleshooting.
-
-## API Endpoints
-
-The admin app communicates with the following server endpoints:
-
-### Authentication
-- `POST /api/auth/login` - Admin login
-- `POST /api/auth/logout` - Admin logout
-- `GET /api/auth/profile` - Get admin profile
-
-### Learners
-- `GET /api/learners` - Get all learners
-- `POST /api/learners` - Create new learner
-- `PUT /api/learners/:id` - Update learner
-- `DELETE /api/learners/:id` - Delete learner
-
-### Instructors
-- `GET /api/instructors` - Get all instructors
-- `POST /api/instructors` - Create new instructor
-- `PUT /api/instructors/:id` - Update instructor
-- `DELETE /api/instructors/:id` - Delete instructor
-
-### Schedules
-- `GET /api/schedules` - Get all schedules
-- `POST /api/schedules` - Create new schedule
-- `PUT /api/schedules/:id` - Update schedule
-- `DELETE /api/schedules/:id` - Delete schedule
-
-### Questions
-- `GET /api/questions` - Get all questions
-- `POST /api/questions` - Create new question
-- `PUT /api/questions/:id` - Update question
-- `DELETE /api/questions/:id` - Delete question
-
-### Progress Tracking
-- `GET /api/progress-tracking` - Get all progress records
-- `POST /api/progress-tracking` - Create new progress record
-- `PUT /api/progress-tracking/:id` - Update progress record
-- `DELETE /api/progress-tracking/:id` - Delete progress record
-
-### Packages
-- `GET /api/learner-packages` - Get all packages
-- `POST /api/learner-packages` - Create new package
-- `PUT /api/learner-packages/:id` - Update package
-- `DELETE /api/learner-packages/:id` - Delete package
-
-### Controls
-- `GET /api/controls` - Get all controls
-- `POST /api/controls` - Create new control
-- `PUT /api/controls/:id` - Update control
-- `DELETE /api/controls/:id` - Delete control
-
-### Signs
-- `GET /api/signs` - Get all signs
-- `POST /api/signs` - Create new sign
-- `PUT /api/signs/:id` - Update sign
-- `DELETE /api/signs/:id` - Delete sign
-
-### Rules
-- `GET /api/rules` - Get all rules
-- `POST /api/rules` - Create new rule
-- `PUT /api/rules/:id` - Update rule
-- `DELETE /api/rules/:id` - Delete rule
-
-### Dashboard
-- `GET /api/dashboard/stats` - Get dashboard statistics
-- `GET /api/dashboard/total` - Get total learners count
-- `GET /api/dashboard/packages/active/count` - Get active packages count
-- `GET /api/dashboard/debug/schemas` - Get database schemas
-
-### Settings
-- `GET /api/settings` - Get system settings
-- `PUT /api/settings` - Update system settings
-
-## Project Structure
-
+```powershell
+.\launch-admin.bat
 ```
+
+To start both the API server and admin app from the parent folder:
+
+```powershell
+cd C:\Users\Soets\OneDrive\Desktop\SmartDriveSuite\Server
+.\start-all.bat
+```
+
+## Scripts
+
+- `npm run dev` - start the Vite dev server on port `3001`.
+- `npm run build` - build production files into `dist/`.
+- `npm run preview` - preview the production build locally.
+- `npm run lint` - run ESLint for JS/JSX files.
+
+## Server Connection
+
+The admin app talks to the API server on port `3003`.
+
+Runtime connection behavior is handled by `src/utils/serverDiscovery.js`:
+
+- Stores the selected server IP in `localStorage` under `serverIPAddress`.
+- Uses `http://<server-ip>:3003/api` when a server IP is stored.
+- Falls back to relative `/api` requests when no server IP is stored.
+- Tests server availability through `/api/auth/login`.
+- Scans common LAN subnets and IPs during discovery.
+
+For development, you can set `VITE_SERVER_IP` so Vite proxies API calls:
+
+```powershell
+$env:VITE_SERVER_IP="192.168.0.153"
+npm run dev
+```
+
+The Vite proxy forwards:
+
+- `/api`
+- `/upload_image`
+- `/api/uploads`
+
+See `NETWORK_CONFIGURATION.md`, `QUICK_START_NETWORK.md`, and
+`SUBNET_DISCOVERY_UPDATE.md` for deeper network notes.
+
+## Authentication
+
+Protected dashboard routes require:
+
+```text
+localStorage.adminAuthenticated = "true"
+```
+
+The login page stores the admin session data in browser localStorage. Logout
+also attempts to mark the active session offline through the server sessions
+API before clearing local auth state.
+
+## Current App Sections
+
+The active sidebar routes are:
+
+- `/` - Dashboard
+- `/kpi-dashboard` - KPI Dashboard
+- `/learners` - Learners
+- `/instructors` - Instructors
+- `/schedules` - Schedules
+- `/questions` - Questions
+- `/progress` - Progress Tracking
+- `/packages` - Packages
+- `/vehicles` - Vehicle Management
+- `/financial` - Financial Management
+- `/lesson-tracking` - Lesson Tracking
+- `/active-users` - Active Users
+- `/qr-test` - QR Code test page
+- `/settings` - Settings
+
+Additional page components exist under `src/pages/` for future or alternate
+flows, including expenses, finance, license tracking, notifications, pricing,
+test management, and transactions.
+
+## Tech Stack
+
+- React 18
+- Vite 4
+- React Router
+- Tailwind CSS
+- Axios
+- Lucide React
+- Recharts
+- React Hook Form
+- React Hot Toast
+- QRCode
+- date-fns
+
+## Project Map
+
+```text
 admin-app/
-├── src/
-│   ├── components/
-│   │   └── Layout.jsx          # Main layout with sidebar
-│   ├── lib/
-│   │   └── api.js              # API client configuration
-│   ├── pages/
-│   │   ├── Dashboard.jsx       # Dashboard overview
-│   │   ├── Learners.jsx        # Learner management
-│   │   ├── Instructors.jsx     # Instructor management
-│   │   ├── Schedules.jsx       # Schedule management
-│   │   ├── Questions.jsx       # Question management
-│   │   ├── Progress.jsx        # Progress tracking
-│   │   ├── Packages.jsx        # Package management
-│   │   ├── Controls.jsx        # Controls management
-│   │   ├── Signs.jsx           # Signs management
-│   │   ├── Rules.jsx           # Rules management
-│   │   ├── Settings.jsx        # Settings management
-│   │   └── Login.jsx           # Login page
-│   ├── App.jsx                 # Main app component
-│   ├── main.jsx                # App entry point
-│   └── index.css               # Global styles
-├── package.json                # Dependencies and scripts
-├── vite.config.js              # Vite configuration
-├── tailwind.config.js          # Tailwind CSS configuration
-└── README.md                   # This file
+  src/
+    App.jsx                  Route definitions and auth guard
+    main.jsx                 React entry point
+    index.css                Global Tailwind styles
+    components/              Shared UI and layout components
+    contexts/                Theme context
+    lib/api.js               Axios client and endpoint wrappers
+    pages/                   Dashboard and admin feature pages
+    styles/theme.css         Theme variables and theme styling
+    utils/                   Server discovery, device ID, dates, QR helpers
+  index.html                 Vite HTML entry
+  package.json               Scripts and dependencies
+  tailwind.config.js         Tailwind configuration
+  vite.config.js             Vite dev server and optional proxy
+  launch-admin.bat           Windows launcher for the admin dev server
 ```
 
-## Usage
+## API Areas Used
 
-1. **Login**: Access the admin dashboard by logging in with admin credentials
-2. **Navigation**: Use the sidebar to navigate between different sections
-3. **Data Management**: Each section provides CRUD operations for managing data
-4. **Search**: Use the search functionality to filter data
-5. **Settings**: Configure system settings in the Settings section
+`src/lib/api.js` wraps calls for:
 
-## Development
+- Auth and active sessions
+- Learners and instructors
+- Schedules and scheduling policy
+- Questions, packages, and learner packages
+- Dashboard metrics and KPI views
+- Settings, system health, logs, maintenance, and archive actions
+- Vehicles, daily vehicle logs, and maintenance
+- Enrollments, payments, and daily cash-up
+- Lesson details and learner licence tracking
+- Test bookings, notifications, and pricing
 
-### Adding New Features
+## Build
 
-1. Create new page components in `src/pages/`
-2. Add API endpoints in `src/lib/api.js`
-3. Update routing in `src/App.jsx`
-4. Add navigation items in `src/components/Layout.jsx`
-
-### Styling
-
-The app uses Tailwind CSS for styling. Custom styles can be added in `src/index.css`.
-
-### API Integration
-
-All API calls are handled through the `endpoints` object in `src/lib/api.js`. The API client includes:
-- Request/response interceptors
-- Error handling
-- Authentication token management
-- Toast notifications
-
-## Building for Production
-
-To build the admin app for production:
-
-```bash
+```powershell
 npm run build
 ```
 
-The built files will be in the `dist/` directory.
+Production files are written to:
+
+```text
+dist/
+```
+
+`dist/` is intentionally ignored by git because it is generated output.
 
 ## Troubleshooting
 
-### Common Issues
+- If the login cannot reach the server, confirm the backend is running at
+  `http://<server-ip>:3003`.
+- If automatic discovery fails, enter the server IP manually from the login or
+  settings flow.
+- If LAN devices cannot connect, check Windows Firewall rules for TCP `3003`
+  and confirm the router is not using AP/client isolation.
+- If relative `/api` calls fail in development, set `VITE_SERVER_IP` and restart
+  `npm run dev`.
+- If browser state gets stuck, clear `serverIPAddress`, `adminAuthenticated`,
+  and `adminUser` from localStorage, then log in again.
 
-1. **API Connection Error**: Ensure the main server is running on port 3003
-2. **Authentication Issues**: Check if the admin token is properly stored
-3. **CORS Errors**: Verify the proxy configuration in `vite.config.js`
+## Related Docs
 
-### Debug Mode
-
-Enable debug mode by setting `NODE_ENV=development` in the environment variables.
-
-## Contributing
-
-1. Follow the existing code structure and patterns
-2. Use consistent naming conventions
-3. Add proper error handling
-4. Include loading states for better UX
-5. Test all CRUD operations
-
-## License
-
-This project is part of the MasterCreatorSDTS system.
+- `../README.md` - main server setup and LAN configuration.
+- `NETWORK_CONFIGURATION.md` - network setup details.
+- `QUICK_START_NETWORK.md` - quick network start guide.
+- `HOW_TO_START.md` - admin startup notes.
+- `ADMIN_APP_SESSION_TRACKING.md` - session tracking behavior.

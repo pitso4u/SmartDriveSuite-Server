@@ -78,7 +78,9 @@ export default function DrivingGrid({
         session_start_time: toHHMM(slotStart),
         session_end_time: toHHMM(slotStart + (data.duration || 60)),
       });
-    } catch {}
+    } catch {
+      // Ignore malformed drag payloads from outside the grid.
+    }
   };
 
   return (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Wifi, WifiOff } from 'lucide-react';
 
 /**
  * Reusable Badge component for status indicators
@@ -47,10 +48,12 @@ export const Badge = ({
  * StatusBadge specifically for online/offline status
  */
 export const StatusBadge = ({ isOnline, showIcon = true }) => {
+  const StatusIcon = isOnline ? Wifi : WifiOff;
+
   return (
     <Badge 
       variant={isOnline ? 'online' : 'offline'}
-      icon={showIcon ? (isOnline ? require('lucide-react').Wifi : require('lucide-react').WifiOff) : null}
+      icon={showIcon ? StatusIcon : null}
     >
       {isOnline ? 'Online' : 'Offline'}
     </Badge>

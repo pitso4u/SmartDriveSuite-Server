@@ -15,9 +15,7 @@ import {
   Car,
   DollarSign,
   BookOpen,
-  CreditCard,
   Bell,
-  Wrench,
   GraduationCap,
   ClipboardCheck,
   Calculator,
@@ -39,6 +37,10 @@ const navigation = [
   { name: 'Vehicle Management', href: '/vehicles', icon: Car },
   { name: 'Financial Management', href: '/financial', icon: DollarSign },
   { name: 'Lesson Tracking', href: '/lesson-tracking', icon: BookOpen },
+  { name: 'License Tracking', href: '/license-tracking', icon: GraduationCap },
+  { name: 'Test Management', href: '/test-management', icon: ClipboardCheck },
+  { name: 'Notifications', href: '/notifications', icon: Bell },
+  { name: 'Pricing', href: '/pricing', icon: Calculator },
   { name: 'Active Users', href: '/active-users', icon: Wifi },
   { name: 'QR Code', href: '/qr-test', icon: QrCode },
   { name: 'Settings', href: '/settings', icon: Settings },
@@ -47,8 +49,6 @@ const navigation = [
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-
-  console.log('Layout: Component rendering, current location:', location.pathname);
 
   const handleLogout = async () => {
     try {
