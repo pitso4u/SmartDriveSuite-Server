@@ -29,6 +29,52 @@ function getTableName(type) {
     return validateQuestionType(type) ? toSingular(type) + "s" : null;
 }
 
+const QUESTION_TABLES = ["controls", "rules", "signs"];
+
+/**
+ * Resolve which table holds a question_id. IDs are per-table (not globally unique).
+ * @param {string|number} id
+ * @param {string} [preferredCategory] - category/type from client (controls, rules, signs)
+ * @returns {Promise<string|null>}
+ */
+async function findQuestionTable(id, preferredCategory) {
+    if (preferredCategory && validateQuestionType(preferredCategory)) {
+        const preferredTable = getTableName(preferredCategory);
+        const preferred = await query(
+            `SELECT question_id FROM ${preferredTable} WHERE question_id = $1`,
+            [id]
+        );
+        if (preferred.rows.length > 0) {
+            return preferredTable;
+        }
+    }
+
+    const matches = [];
+    for (const table of QUESTION_TABLES) {
+        try {
+            const result = await query(
+                `SELECT question_id FROM ${table} WHERE question_id = $1`,
+                [id]
+            );
+            if (result.rows.length > 0) {
+                matches.push(table);
+            }
+        } catch (err) {
+            // Continue to next table
+        }
+    }
+
+    if (matches.length === 1) {
+        return matches[0];
+    }
+
+    if (matches.length > 1) {
+        return null;
+    }
+
+    return null;
+}
+
 /**
  * Process image URLs to construct full URLs for client consumption
  */
@@ -216,34 +262,30 @@ router.post("/:type", handleCreateQuestion);
  */
 router.put("/:id", async (req, res) => {
     const { id } = req.params;
-    const { question_text, image_url, has_image, option1, option2, option3, correct_option, category } = req.body;
+    const { question_text, image_url, has_image, option1, option2, option3, correct_option, category, source_category } = req.body;
 
-    // Determine the table name from the category or try to find it
-    let tableName;
-    if (category && validateQuestionType(category)) {
-        tableName = getTableName(category);
-    } else {
-        // Try to find the question in all tables
-        const tables = ['controls', 'rules', 'signs'];
-        let foundTable = null;
-        
-        for (const table of tables) {
-            try {
-                const result = await query(`SELECT question_id FROM ${table} WHERE question_id = $1`, [id]);
-                if (result.rows.length > 0) {
-                    foundTable = table;
-                    break;
-                }
-            } catch (err) {
-                // Continue to next table
-            }
+    // Prefer source_category (table the row came from); IDs repeat across tables
+    const tableName = await findQuestionTable(id, source_category || category);
+
+    if (!tableName) {
+        const ambiguous = await Promise.all(
+            QUESTION_TABLES.map(async (table) => {
+                const result = await query(
+                    `SELECT question_id FROM ${table} WHERE question_id = $1`,
+                    [id]
+                );
+                return result.rows.length > 0 ? table : null;
+            })
+        );
+        const matches = ambiguous.filter(Boolean);
+        if (matches.length > 1) {
+            return res.status(409).json({
+                success: false,
+                message: "Question ID exists in multiple categories. Use PUT /questions/:type/:id with the source category.",
+                matches,
+            });
         }
-        
-        if (!foundTable) {
-            return res.status(404).json({ success: false, message: "Question not found" });
-        }
-        
-        tableName = foundTable;
+        return res.status(404).json({ success: false, message: "Question not found" });
     }
 
     // Ensure correct_option is a valid integer (1, 2, or 3)
@@ -435,23 +477,10 @@ router.put("/:type/:id", async (req, res) => {
  */
 router.delete("/:id", async (req, res) => {
     const { id } = req.params;
+    const sourceCategory = req.query.category || req.body?.category;
 
-    // Try to find the question in all tables
-    const tables = ['controls', 'rules', 'signs'];
-    let foundTable = null;
-    
-    for (const table of tables) {
-        try {
-            const result = await query(`SELECT question_id FROM ${table} WHERE question_id = $1`, [id]);
-            if (result.rows.length > 0) {
-                foundTable = table;
-                break;
-            }
-        } catch (err) {
-            // Continue to next table
-        }
-    }
-    
+    const foundTable = await findQuestionTable(id, sourceCategory);
+
     if (!foundTable) {
         return res.status(404).json({ success: false, message: "Question not found" });
     }

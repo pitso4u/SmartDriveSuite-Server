@@ -28,6 +28,7 @@ const controlsRoutes = require('./routes/controlsRoutes');
 const signsRoutes = require('./routes/signsRoutes');
 const rulesRoutes = require('./routes/rulesRoutes');
 const adminAuthRoutes = require('./routes/adminAuthRoutes');
+const questionsAuditRoutes = require('./routes/questionsAuditRoutes');
 const instructorsRoutes = require('./routes/instructorsRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const vehiclesRoutes = require('./routes/vehiclesRoutes');
@@ -47,6 +48,20 @@ const sessionsRoutes = require('./routes/sessionsRoutes');
 const multer = require('multer');
 const path = require('path');
 
+// Packaged builds must read and write customer data beside the executable,
+// rather than inside pkg's read-only snapshot filesystem.
+const RUNTIME_ROOT = process.pkg ? path.dirname(process.execPath) : __dirname;
+const UPLOADS_DIR = path.join(RUNTIME_ROOT, 'uploads');
+const ADMIN_APP_DIR = process.pkg
+    ? path.join(RUNTIME_ROOT, 'admin-app')
+    : path.join(RUNTIME_ROOT, 'admin-app', 'dist');
+const CLIENT_TEST_DIR = process.pkg
+    ? path.join(RUNTIME_ROOT, 'client-test-app')
+    : path.join(RUNTIME_ROOT, 'client-test-app', 'dist');
+const AUDIT_TOOL_DIR = path.join(RUNTIME_ROOT, 'AuditRoutes');
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
 const PORT = process.env.PORT || 3003;
 const BROADCAST_PORT = process.env.BROADCAST_PORT || 45000;
 const BROADCAST_INTERVAL = process.env.BROADCAST_INTERVAL || 5000;
@@ -56,7 +71,7 @@ const MAX_UPLOAD_SIZE = process.env.MAX_UPLOAD_SIZE || '10mb';
 // Set up file storage and naming for uploaded files
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, 'uploads/');  // Define where to store the uploaded images
+        cb(null, UPLOADS_DIR);
     },
     filename: (req, file, cb) => {
         cb(null, Date.now() + path.extname(file.originalname));  // Set a unique filename
@@ -122,10 +137,11 @@ app.use('/api/uploads/src/Images', (req, res) => {
     res.redirect(302, `/api/uploads${filename}`);
 });
 
-app.use('/api/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/api/uploads', express.static(UPLOADS_DIR));
 app.use('/api/controls', controlsRoutes);
 app.use('/api/signs', signsRoutes);
 app.use('/api/rules', rulesRoutes);
+app.use('/api/audit', questionsAuditRoutes);
 app.use('/api/vehicles', vehiclesRoutes);
 app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
@@ -398,9 +414,31 @@ app.get('/api/server-stats', async (req, res) => {
     }
 });
 
+// Serve client learners test app from /client-test
+app.use('/client-test', express.static(CLIENT_TEST_DIR));
+app.get('/client-test/*', (req, res, next) => {
+    const indexPath = path.join(CLIENT_TEST_DIR, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+        return next();
+    }
+    return res.sendFile(indexPath);
+});
+
 // Serve admin app static files (for portable bundle)
-app.use('/admin', express.static(path.join(__dirname, 'admin-app')));
-app.use(express.static(path.join(__dirname, 'admin-app')));
+app.use('/admin', express.static(ADMIN_APP_DIR));
+app.get('/admin/*', (req, res, next) => {
+    const indexPath = path.join(ADMIN_APP_DIR, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+        return next();
+    }
+    return res.sendFile(indexPath);
+});
+
+// Serve the audit-tool UI from /audit-tool
+app.get('/audit-tool', (req, res) => {
+    res.sendFile(path.join(AUDIT_TOOL_DIR, 'audit-tool.html'));
+});
+app.use('/audit-tool-static', express.static(AUDIT_TOOL_DIR));
 
 // ANSI color codes for terminal output
 const colors = {

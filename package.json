@@ -8,7 +8,9 @@
     "build": "babel src -d dist",
     "test": "jest --testPathIgnorePatterns=api.test.js",
     "build-executable": "pkg server.js --targets node18-win-x64 --output SmartDriveSuite-Server.exe",
-    "build-admin": "cd admin-app && npm run build"
+    "build-admin": "cd admin-app && npm run build",
+    "client-test": "cd client-test-app && npm run dev",
+    "build-client-test": "cd client-test-app && npm run build"
   },
   "pkg": {
     "scripts": [

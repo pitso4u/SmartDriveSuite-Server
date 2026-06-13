@@ -169,13 +169,13 @@ export const endpoints = {
     removeAttendee: (scheduleId, learnerId) => api.delete(`/schedules/${scheduleId}/attendees/${learnerId}`),
   },
 
-  // Questions
+  // Questions — type/category required for update/delete (IDs are per-table, not global)
   questions: {
     getAll: () => api.get('/questions'),
     getById: (id) => api.get(`/questions/${id}`),
     create: (data) => api.post('/questions', data),
-    update: (id, data) => api.put(`/questions/${id}`, data),
-    delete: (id) => api.delete(`/questions/${id}`),
+    update: (id, data, type) => api.put(`/questions/${type}/${id}`, data),
+    delete: (id, type) => api.delete(`/questions/${type}/${id}`),
   },
 
   // Progress Tracking
