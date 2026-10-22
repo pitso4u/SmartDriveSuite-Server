@@ -97,7 +97,43 @@ const upload = multer({
 const app = express();
 
 // Middleware
-app.use(cors());
+//
+// The admin app is served from a different origin than the API (port 3001 in
+// development, or the same host under /admin in the portable bundle), so
+// cross-origin requests are expected. The allowed origins are restricted to
+// the local addresses the apps actually use: an open CORS policy would let a
+// page on any site call this API with the administrator's session token.
+const ALLOWED_ORIGINS = [
+    /^http:\/\/localhost:\d+$/,
+    /^http:\/\/127\.0\.0\.1:\d+$/,
+    // The admin app on the local network, addressed by IP.
+    /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d+$/,
+    /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d+$/,
+    /^http:\/\/172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}:\d+$/
+];
+
+app.use(cors({
+    origin: (origin, callback) => {
+        // A request without an Origin header is not a cross-origin request
+        // (it is a same-origin call, or a non-browser client such as the
+        // server-side scripts in this repository).
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        const allowed = ALLOWED_ORIGINS.some((pattern) => pattern.test(origin));
+
+        if (allowed) {
+            return callback(null, true);
+        }
+
+        // Not an error: the response is simply sent without the CORS headers,
+        // so the browser refuses to expose it to the calling page.
+        return callback(null, false);
+    },
+    credentials: true
+}));
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
@@ -646,6 +682,13 @@ setInterval(async () => {
 const SESSION_TIMEOUT_SECONDS = 45; // Mark as offline if last_seen is older than 45 seconds
 const SESSION_CLEANUP_INTERVAL = 60000; // Run every 60 seconds (1 minute)
 
+// Admin sessions get a much longer idle window. A 45 second timeout suits a
+// tablet that is used for a single learner test, but it would revoke an
+// administrator's session token while they were reading the dashboard. The
+// admin session is what authorises the admin-facing API, so it has to stay
+// alive for a working session.
+const ADMIN_SESSION_TIMEOUT_SECONDS = 30 * 60; // 30 minutes
+
 setInterval(async () => {
     try {
         const result = await db.query(`
@@ -653,7 +696,13 @@ setInterval(async () => {
             SET is_online = false,
                 updated_at = CURRENT_TIMESTAMP
             WHERE is_online = true
-            AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${SESSION_TIMEOUT_SECONDS} seconds'
+            AND (
+                (device_type = 'admin'
+                    AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${ADMIN_SESSION_TIMEOUT_SECONDS} seconds')
+                OR
+                (COALESCE(device_type, '') <> 'admin'
+                    AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${SESSION_TIMEOUT_SECONDS} seconds')
+            )
             RETURNING username, device_id, device_type
         `);
 
@@ -668,4 +717,5 @@ setInterval(async () => {
     }
 }, SESSION_CLEANUP_INTERVAL);
 
-logger.info(`Session cleanup job started - marking sessions offline after ${SESSION_TIMEOUT_SECONDS} seconds of inactivity`);
+logger.info(`Session cleanup job started - marking learner sessions offline after ${SESSION_TIMEOUT_SECONDS} seconds `
+    + `and admin sessions after ${ADMIN_SESSION_TIMEOUT_SECONDS} seconds of inactivity`);

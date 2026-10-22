@@ -135,9 +135,29 @@ export default function Learners() {
     }
   };
 
-  const handleShowQRCode = (learner) => {
-    setSelectedLearnerForQR(learner);
-    setQrModalOpen(true);
+  const handleShowQRCode = async (learner) => {
+    // The password is not part of the learner list response, so it is fetched
+    // for this one learner only, when the QR code is actually requested.
+    try {
+      const response = await endpoints.learners.getCredentials(learner.learner_id);
+      const credentials = response.data?.data;
+
+      if (!credentials?.password) {
+        toast.error('No password is set for this learner');
+        return;
+      }
+
+      setSelectedLearnerForQR({
+        learner_id: credentials.learner_id,
+        username: credentials.username,
+        password: credentials.password,
+        full_name: credentials.full_name
+      });
+      setQrModalOpen(true);
+    } catch (error) {
+      console.error('Error fetching learner credentials:', error);
+      toast.error('Could not load the learner credentials');
+    }
   };
 
   const handleCloseQRModal = () => {

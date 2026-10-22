@@ -1,10 +1,34 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { 
-  getAPIBaseURL, 
-  clearStoredServerIP, 
-  getStoredServerIP 
+import {
+  getAPIBaseURL,
+  clearStoredServerIP,
+  getStoredServerIP
 } from '../utils/serverDiscovery';
+
+// The session token issued by POST /api/auth/login. It is sent as a bearer
+// token on every admin-facing request.
+const AUTH_TOKEN_KEY = 'adminAuthToken';
+
+export const getAuthToken = () => {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || null;
+  } catch (error) {
+    return null;
+  }
+};
+
+export const setAuthToken = (token) => {
+  try {
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch (error) {
+    console.error('Error storing auth token:', error);
+  }
+};
 
 // Get the dynamic API base URL
 const getBaseURL = () => {
@@ -42,7 +66,7 @@ const setupInterceptors = () => {
     (config) => {
       // Dynamically get the base URL on each request
       const dynamicBaseURL = getBaseURL();
-      
+
       // If the stored IP exists, use absolute URL
       if (dynamicBaseURL.startsWith('http')) {
         // Already has full URL, just ensure the path is correct
@@ -50,7 +74,13 @@ const setupInterceptors = () => {
           config.url = dynamicBaseURL + (config.url.startsWith('/') ? config.url : '/' + config.url);
         }
       }
-      
+
+      // Attach the session token to admin-facing requests.
+      const token = getAuthToken();
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+
       return config;
     },
     (error) => {
@@ -86,6 +116,21 @@ const setupInterceptors = () => {
         const message = error.response?.data?.message || error.message || 'An error occurred';
         toast.error(message);
       }
+
+      // The session token is missing or no longer valid. Send the user back to
+      // the login screen rather than leaving the app in a broken state.
+      const status = error.response?.status;
+      if (status === 401 || status === 403) {
+        const currentPath = window.location.pathname;
+        if (currentPath !== '/login') {
+          setAuthToken(null);
+          localStorage.removeItem('adminAuthenticated');
+          localStorage.removeItem('adminUser');
+          toast.error('Your session has ended. Please sign in again.');
+          window.location.href = '/login';
+        }
+      }
+
       return Promise.reject(error);
     }
   );
@@ -127,6 +172,9 @@ export const endpoints = {
     getNeedsAttention: (params) => api.get('/learners/needs-attention', { params }),
     checkExpiry: () => api.post('/learners/check-expiry'),
     getExpiryInfo: (id) => api.get(`/learners/${id}/expiry-info`),
+    // Fetched on demand for one learner at a time: the password is not part
+    // of any list response.
+    getCredentials: (id) => api.get(`/learners/${id}/credentials`),
   },
 
   // Instructors
@@ -213,6 +261,9 @@ export const endpoints = {
     performanceTrends: () => api.get('/dashboard/performance-trends'),
     engagementMetrics: () => api.get('/dashboard/engagement-metrics'),
     activeSessions: () => api.get('/dashboard/active-sessions'),
+    // Aggregate count of active admin devices. This one is reachable without
+    // a session, because the login screen needs it to assign an admin number.
+    activeAdminCount: () => api.get('/dashboard/active-admin-count'),
     totalLearners: () => api.get('/dashboard/total'),
     activePackages: () => api.get('/dashboard/packages/active/count'),
   },
@@ -333,6 +384,7 @@ export const endpoints = {
   // Test Booking & Results
   testBookings: {
     getAll: (params) => api.get('/test-bookings', { params }),
+    getOptions: () => api.get('/test-bookings/options'),
     getById: (id) => api.get(`/test-bookings/${id}`),
     create: (data) => api.post('/test-bookings', data),
     update: (id, data) => api.put(`/test-bookings/${id}`, data),

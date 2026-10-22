@@ -20,6 +20,7 @@ import toast from 'react-hot-toast';
 
 export default function TestManagement() {
   const [testBookings, setTestBookings] = useState([]);
+  const [options, setOptions] = useState({ learners: [], vehicles: [], instructors: [] });
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -40,13 +41,30 @@ export default function TestManagement() {
 
   useEffect(() => {
     fetchTestBookings();
+    fetchOptions();
   }, []);
+
+  const fetchOptions = async () => {
+    try {
+      const response = await endpoints.testBookings.getOptions();
+      const data = response.data?.data || {};
+      setOptions({
+        learners: Array.isArray(data.learners) ? data.learners : [],
+        vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
+        instructors: Array.isArray(data.instructors) ? data.instructors : []
+      });
+    } catch (error) {
+      console.error('Error fetching test booking options:', error);
+    }
+  };
 
   const fetchTestBookings = async () => {
     try {
       setLoading(true);
       const response = await endpoints.testBookings.getAll();
-      setTestBookings(Array.isArray(response.data) ? response.data : []);
+      // The route responds with { success, data: [...] }.
+      const bookings = response.data?.data || response.data || [];
+      setTestBookings(Array.isArray(bookings) ? bookings : []);
     } catch (error) {
       toast.error('Failed to fetch test bookings');
       console.error('Error fetching test bookings:', error);
@@ -80,13 +98,15 @@ export default function TestManagement() {
     setEditingTest(test);
     setFormData({
       enrollment_id: test.enrollment_id,
-      learner_id: test.learner_id,
+      // The id columns come back as numbers from the database but the select
+      // elements hold strings, so they are normalised to strings here.
+      learner_id: test.learner_id != null ? String(test.learner_id) : '',
       test_type: test.test_type,
-      test_date: test.test_date,
+      test_date: test.test_date || '',
       test_time: test.test_time || '',
       traffic_department: test.traffic_department || '',
-      vehicle_id: test.vehicle_id || '',
-      instructor_id: test.instructor_id || '',
+      vehicle_id: test.vehicle_id != null ? String(test.vehicle_id) : '',
+      instructor_id: test.instructor_id != null ? String(test.instructor_id) : '',
       test_hire_required: test.test_hire_required || false,
       test_hire_cost: test.test_hire_cost || 0,
       attempt_number: test.attempt_number || 1
@@ -171,7 +191,11 @@ export default function TestManagement() {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'Not set';
-    return new Date(dateString).toLocaleDateString();
+    // The route returns a plain YYYY-MM-DD string. Parse it as a local date so
+    // that it is not shifted by the UTC conversion of new Date('YYYY-MM-DD').
+    const [year, month, day] = dateString.split('-').map(Number);
+    if (!year || !month || !day) return dateString;
+    return new Date(year, month - 1, day).toLocaleDateString();
   };
 
   const formatTime = (timeString) => {
@@ -179,11 +203,36 @@ export default function TestManagement() {
     return timeString;
   };
 
-  const filteredTests = Array.isArray(testBookings) ? testBookings.filter(test =>
-    test.learner_id?.toString().includes(searchTerm) ||
-    test.test_type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    test.traffic_department?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) : [];
+  // The booking rows already carry the joined learner/instructor/vehicle names,
+  // so no client-side lookup table is needed.
+  const getLearnerName = (test) => {
+    if (!test?.learner_name) return 'Not assigned';
+    return test.learner_name;
+  };
+
+  const getVehicleName = (test) => {
+    if (!test?.registration_number) return 'Not assigned';
+    return test.registration_number;
+  };
+
+  const getInstructorName = (test) => {
+    if (!test?.instructor_name) return 'Not assigned';
+    return test.instructor_name;
+  };
+
+  const filteredTests = Array.isArray(testBookings) ? testBookings.filter(test => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return true;
+
+    return (
+      test.learner_id?.toString().includes(term) ||
+      test.learner_name?.toLowerCase().includes(term) ||
+      test.test_type?.toLowerCase().includes(term) ||
+      test.traffic_department?.toLowerCase().includes(term) ||
+      test.instructor_name?.toLowerCase().includes(term) ||
+      test.registration_number?.toLowerCase().includes(term)
+    );
+  }) : [];
 
   if (loading) {
     return (
@@ -231,15 +280,21 @@ export default function TestManagement() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-text mb-1">
-                  Learner ID *
+                  Learner *
                 </label>
-                <input
-                  type="number"
+                <select
                   required
                   value={formData.learner_id}
                   onChange={(e) => setFormData({ ...formData, learner_id: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-background text-text focus:outline-none focus:ring-2 focus:ring-primary"
-                />
+                >
+                  <option value="">Select a learner...</option>
+                  {options.learners.map((learner) => (
+                    <option key={learner.learner_id} value={learner.learner_id}>
+                      {learner.full_name} ({learner.id_number || 'No ID'})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -293,22 +348,34 @@ export default function TestManagement() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-text mb-1">Vehicle ID</label>
-                  <input
-                    type="number"
+                  <label className="block text-sm font-medium text-text mb-1">Vehicle</label>
+                  <select
                     value={formData.vehicle_id}
                     onChange={(e) => setFormData({ ...formData, vehicle_id: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-background text-text focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
+                  >
+                    <option value="">Select vehicle...</option>
+                    {options.vehicles.map((vehicle) => (
+                      <option key={vehicle.vehicle_id} value={vehicle.vehicle_id}>
+                        {vehicle.registration_number}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-text mb-1">Instructor ID</label>
-                  <input
-                    type="number"
+                  <label className="block text-sm font-medium text-text mb-1">Instructor</label>
+                  <select
                     value={formData.instructor_id}
                     onChange={(e) => setFormData({ ...formData, instructor_id: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-background text-text focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
+                  >
+                    <option value="">Select instructor...</option>
+                    {options.instructors.map((instructor) => (
+                      <option key={instructor.instructor_id} value={instructor.instructor_id}>
+                        {instructor.instructor_name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -401,8 +468,16 @@ export default function TestManagement() {
 
               <div className="space-y-2 mb-4">
                 <div className="flex justify-between text-sm">
-                  <span className="text-textSecondary">Learner ID:</span>
-                  <span className="text-text">{test.learner_id}</span>
+                  <span className="text-textSecondary">Learner:</span>
+                  <span className="text-text">{getLearnerName(test)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-textSecondary">Vehicle:</span>
+                  <span className="text-text">{getVehicleName(test)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-textSecondary">Instructor:</span>
+                  <span className="text-text">{getInstructorName(test)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-textSecondary">Test Date:</span>

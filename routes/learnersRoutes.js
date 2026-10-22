@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db'); // Adjust the path if necessary
 const packageExpiry = require('../utils/packageExpiry');
+const { requireAdmin } = require('../middlewares/adminAuth');
+const { sanitiseLearner, sanitiseLearners } = require('../utils/sensitiveFields');
 
 // Middleware to parse JSON request bodies
 router.use(express.json());
@@ -14,36 +16,36 @@ router.use(express.urlencoded({ extended: true }));
 
 // date_of_birth removed from the system – no derivation needed
 
+// `/authenticate` stays open - it is how a learner signs in. Every other
+// learner endpoint is admin-only: the records hold personal details, and they
+// allow creating, updating and deleting learners.
 router.post('/authenticate', async (req, res) => {
     const { username, password, deviceId } = req.body;
     console.log('Authentication attempt for username:', username);
     console.log('Password provided:', password ? 'YES' : 'NO');
-    console.log('Request body:', JSON.stringify(req.body));
 
     try {
+        // Only the username is logged. The password is never written to the
+        // log or echoed back, because this endpoint is reachable without
+        // authentication.
         const queryText = 'SELECT * FROM learners WHERE username = $1 AND password = $2';
-        console.log('Executing query:', queryText);
-        console.log('With parameters:', [username, password]);
-        
+
         const result = await db.query(queryText, [username, password]);
         console.log('Query result count:', result.rows.length);
 
         if (result.rows.length === 0) {
             console.log(`Authentication failed for username: ${username} - Invalid credentials`);
-            
-            // Debug: Check if user exists without password
-            const userCheck = await db.query('SELECT * FROM learners WHERE username = $1', [username]);
+
+            // Check whether the user exists at all. Only the username is read:
+            // this endpoint is unauthenticated, so it must never put a stored
+            // password into the log.
+            const userCheck = await db.query('SELECT username FROM learners WHERE username = $1', [username]);
             console.log('User exists in database:', userCheck.rows.length > 0 ? 'YES' : 'NO');
-            if (userCheck.rows.length > 0) {
-                console.log('Stored password:', userCheck.rows[0].password);
-                console.log('Provided password:', password);
-                console.log('Password match:', userCheck.rows[0].password === password ? 'YES' : 'NO');
-            }
-            
-            return res.status(200).json({ 
+
+            return res.status(200).json({
                 success: false,
                 message: 'Invalid username or password',
-                authenticated: false 
+                authenticated: false
             });
         }
 
@@ -154,6 +156,9 @@ async function insertOrUpdateLearner(learner) {
 module.exports = {
     insertOrUpdateLearner
 };
+
+// From here on every route requires an administrator session.
+router.use(requireAdmin);
 
 router.post('/', async (req, res) => {
     const {
@@ -303,6 +308,9 @@ router.get('/', async (req, res) => {
             ORDER BY full_name
         `, queryParams);
 
+        // The learner's password and profile photo never leave the server.
+        result.rows = sanitiseLearners(result.rows);
+
         // Process learners to add expiry info and update expired ones
         const processedLearners = [];
         const expiredLearnerIds = [];
@@ -386,7 +394,7 @@ router.get('/username/:username', async (req, res) => {
             return res.status(404).json({ message: 'Learner not found' });
         }
 
-        res.status(200).json(result.rows[0]);
+        res.status(200).json(sanitiseLearner(result.rows[0]));
     } catch (error) {
         console.error('Error fetching learner by username:', error);
         res.status(500).json({ message: 'Internal server error' });
@@ -405,7 +413,7 @@ router.get('/:id', async (req, res) => {
         if (result.rows.length === 0) {
             return res.status(404).json({ message: 'Learner not found' });
         }
-        res.status(200).json(result.rows[0]);
+        res.status(200).json(sanitiseLearner(result.rows[0]));
     } catch (error) {
         console.error('Error fetching learner by ID:', error);
         res.status(500).json({ message: 'Internal server error' });
@@ -612,13 +620,64 @@ router.get('/:id/expiry-info', async (req, res) => {
         res.status(200).json({
             success: true,
             data: {
-                learner: learner,
+                learner: sanitiseLearner(learner),
                 expiry_info: expiryInfo,
                 updated_status: updatedStatus
             }
         });
     } catch (error) {
         console.error('Error getting learner expiry info:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+            error: error.message
+        });
+    }
+});
+
+// Route to fetch a single learner's login credentials.
+//
+// The learner password is stripped from every general learner response, so
+// that a list of 175 learners does not push 175 plaintext passwords to every
+// browser on the network. The QR-code login flow still needs the credentials
+// for the one learner an administrator has explicitly asked for, so they are
+// fetched on demand, one learner at a time, behind admin authentication.
+router.get('/:id/credentials', async (req, res) => {
+    const learnerId = req.params.id;
+
+    if (isNaN(learnerId)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Learner ID must be a number'
+        });
+    }
+
+    try {
+        const result = await db.query(
+            'SELECT learner_id, username, password, full_name FROM learners WHERE learner_id = $1',
+            [learnerId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Learner not found'
+            });
+        }
+
+        const learner = result.rows[0];
+
+        res.status(200).json({
+            success: true,
+            data: {
+                learner_id: learner.learner_id,
+                username: learner.username,
+                password: learner.password,
+                full_name: learner.full_name
+            }
+        });
+    } catch (error) {
+        console.error('Error fetching learner credentials:', error);
         res.status(500).json({
             success: false,
             message: 'Internal server error',

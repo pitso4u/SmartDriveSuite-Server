@@ -1,6 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const { query } = require('../db'); // Import your database connection
+const { requireAdmin } = require('../middlewares/adminAuth');
+
+// Instructor records are staff data and the endpoints allow creating,
+// updating and deleting instructors, so they are admin-only.
+router.use(requireAdmin);
 
 // Helper function to get valid specializations based on license hierarchy
 const getValidSpecializations = (licenseCode) => {

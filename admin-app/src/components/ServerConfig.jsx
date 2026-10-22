@@ -42,30 +42,26 @@ export default function ServerConfig({ onServerConfigured }) {
 
   const countAndAssignAdminNumber = async (ip) => {
     if (!ip) return;
-    
+
     setIsCountingSessions(true);
     try {
       // Small delay to ensure server IP is stored and API is ready
       await new Promise(resolve => setTimeout(resolve, 500));
-      
-      // Fetch active sessions - API base URL is managed automatically via getAPIBaseURL()
-      const response = await endpoints.dashboard.activeSessions();
-      const sessions = response.data?.connections || [];
-      
-      // Count admin sessions (deviceId contains "admin")
-      const adminSessions = sessions.filter(session => {
-        const deviceId = session.deviceId || session.device_id || '';
-        return deviceId.toLowerCase().includes('admin');
-      });
-      
+
+      // Ask the server how many admin devices are already active. This is the
+      // only dashboard call that works before anyone has signed in, and it
+      // returns a single number - no usernames and no device ids.
+      const response = await endpoints.dashboard.activeAdminCount();
+      const adminCount = response.data?.adminCount || 0;
+
       // Next admin number is count + 1
-      const nextAdminNumber = adminSessions.length + 1;
+      const nextAdminNumber = adminCount + 1;
       setAdminNumber(nextAdminNumber.toString());
-      
+
       // Auto-assign device ID
       const deviceId = `admin ${nextAdminNumber}`;
       setDeviceId(deviceId);
-      console.log(`Auto-assigned admin number ${nextAdminNumber} (${adminSessions.length} existing admin sessions)`);
+      console.log(`Auto-assigned admin number ${nextAdminNumber} (${adminCount} existing admin sessions)`);
     } catch (error) {
       console.error('Error counting admin sessions:', error);
       // Fallback: use existing device ID or default to 1

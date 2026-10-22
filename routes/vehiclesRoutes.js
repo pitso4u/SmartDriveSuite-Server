@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const logger = require('../logger');
+const { requireAdmin } = require('../middlewares/adminAuth');
+
+// Vehicle records and the odometer/service endpoints are admin-only.
+router.use(requireAdmin);
 
 // Get all vehicles
 router.get('/', async (req, res) => {
