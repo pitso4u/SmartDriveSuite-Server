@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './contexts/ThemeContext';
 import Layout from './components/Layout';
+import { getAuthToken } from './lib/api';
 
 import './styles/theme.css';
 
@@ -36,7 +37,12 @@ const LoadingScreen = () => (
 
 function App() {
   const checkAuth = () => {
-    return localStorage.getItem('adminAuthenticated') === 'true';
+    // Both the flag and the session token are required. The flag alone only
+    // says "somebody logged in before"; the token is what the server accepts.
+    return (
+      localStorage.getItem('adminAuthenticated') === 'true' &&
+      Boolean(getAuthToken())
+    );
   };
 
   const ProtectedRoute = ({ children }) => {

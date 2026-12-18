@@ -22,7 +22,7 @@ import {
   Wifi
 } from 'lucide-react';
 import ThemeSelector from './ThemeSelector';
-import { endpoints } from '../lib/api';
+import { endpoints, setAuthToken } from '../lib/api';
 import { getDeviceId } from '../utils/deviceId';
 
 const navigation = [
@@ -67,6 +67,9 @@ export default function Layout() {
     } catch (error) {
       console.warn('Error during logout:', error);
     } finally {
+      // Drop the session token as well as the flags, otherwise a stale token
+      // would be sent with the next login attempt.
+      setAuthToken(null);
       localStorage.removeItem('adminAuthenticated');
       localStorage.removeItem('adminUser');
       window.location.href = '/login';

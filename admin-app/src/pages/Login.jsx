@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Eye, EyeOff, Server } from 'lucide-react';
-import { endpoints, refreshAPIInstance } from '../lib/api';
+import { endpoints, refreshAPIInstance, setAuthToken, getAuthToken } from '../lib/api';
 import toast from 'react-hot-toast';
 import ServerConfig from '../components/ServerConfig';
 import { getStoredServerIP } from '../utils/serverDiscovery';
@@ -21,7 +21,7 @@ export default function Login() {
 
   // Check if already authenticated and redirect
   React.useEffect(() => {
-    if (localStorage.getItem('adminAuthenticated') === 'true') {
+    if (localStorage.getItem('adminAuthenticated') === 'true' && getAuthToken()) {
       navigate('/', { replace: true });
     }
   }, [navigate]);
@@ -127,9 +127,20 @@ export default function Login() {
       const isAuthenticated = responseData?.authenticated === true;
       
       if (isSuccess && isAuthenticated) {
-        // Store simple authentication flag instead of JWT token
+        // The server issues a session token that every admin-facing request
+        // must carry as `Authorization: Bearer <token>`. Store it before
+        // anything else, otherwise the dashboard requests will be rejected.
+        const token = responseData?.token || response.data?.token;
+        if (!token) {
+          console.error('Login succeeded but no session token was issued');
+          toast.error('Login failed - please try again');
+          return;
+        }
+        setAuthToken(token);
+
+        // Store simple authentication flag alongside the token
         const userData = responseData?.user || response.data?.user;
-        
+
         // Explicitly set and verify localStorage
         try {
           localStorage.setItem('adminAuthenticated', 'true');
@@ -160,6 +171,8 @@ export default function Login() {
         // Login failed - extract error message
         const errorMessage = responseData?.message || response.data?.message || response.data?.data?.message || 'Login failed. Please check your credentials.';
         console.error('Login failed:', errorMessage);
+        // Drop any token left over from an earlier attempt.
+        setAuthToken(null);
         toast.error(errorMessage);
       }
     } catch (error) {

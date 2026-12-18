@@ -103,10 +103,16 @@ export default function Questions() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (question) => {
+    const id = question.question_id || question.id;
+    const category = question.category;
+    if (!id || !category) {
+      toast.error('Cannot delete: missing question id or category');
+      return;
+    }
     if (window.confirm('Are you sure you want to delete this question?')) {
       try {
-        await endpoints.questions.delete(id);
+        await endpoints.questions.delete(id, category);
         toast.success('Question deleted successfully');
         fetchQuestions();
       } catch (error) {
@@ -140,7 +146,7 @@ export default function Questions() {
       option1: question.option1 || '',
       option2: question.option2 || '',
       option3: question.option3 || '',
-      correct_option: question.correct_option || ''
+      correct_option: question.correct_option != null ? String(question.correct_option) : ''
     });
     setIsModalOpen(true);
   };
@@ -155,8 +161,13 @@ export default function Questions() {
       };
 
       if (editingQuestion) {
-        // Update existing question
-        await endpoints.questions.update(editingQuestion.question_id || editingQuestion.id, payload);
+        const questionId = editingQuestion.question_id || editingQuestion.id;
+        const sourceCategory = editingQuestion.category;
+        if (!questionId || !sourceCategory) {
+          toast.error('Cannot update: missing question id or category');
+          return;
+        }
+        await endpoints.questions.update(questionId, payload, sourceCategory);
         toast.success('Question updated successfully');
       } else {
         // Create new question
@@ -166,7 +177,9 @@ export default function Questions() {
       setIsModalOpen(false);
       fetchQuestions();
     } catch (error) {
-      toast.error(editingQuestion ? 'Failed to update question' : 'Failed to create question');
+      const message = error.response?.data?.message
+        || (editingQuestion ? 'Failed to update question' : 'Failed to create question');
+      toast.error(message);
     }
   };
 
@@ -413,7 +426,7 @@ export default function Questions() {
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
-                        onClick={() => handleDelete(question.id || question.question_id)}
+                        onClick={() => handleDelete(question)}
                         className="text-red-600 hover:text-red-900"
                         title="Delete question"
                       >

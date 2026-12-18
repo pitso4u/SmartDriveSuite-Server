@@ -28,6 +28,7 @@ const controlsRoutes = require('./routes/controlsRoutes');
 const signsRoutes = require('./routes/signsRoutes');
 const rulesRoutes = require('./routes/rulesRoutes');
 const adminAuthRoutes = require('./routes/adminAuthRoutes');
+const questionsAuditRoutes = require('./routes/questionsAuditRoutes');
 const instructorsRoutes = require('./routes/instructorsRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const vehiclesRoutes = require('./routes/vehiclesRoutes');
@@ -47,6 +48,20 @@ const sessionsRoutes = require('./routes/sessionsRoutes');
 const multer = require('multer');
 const path = require('path');
 
+// Packaged builds must read and write customer data beside the executable,
+// rather than inside pkg's read-only snapshot filesystem.
+const RUNTIME_ROOT = process.pkg ? path.dirname(process.execPath) : __dirname;
+const UPLOADS_DIR = path.join(RUNTIME_ROOT, 'uploads');
+const ADMIN_APP_DIR = process.pkg
+    ? path.join(RUNTIME_ROOT, 'admin-app')
+    : path.join(RUNTIME_ROOT, 'admin-app', 'dist');
+const CLIENT_TEST_DIR = process.pkg
+    ? path.join(RUNTIME_ROOT, 'client-test-app')
+    : path.join(RUNTIME_ROOT, 'client-test-app', 'dist');
+const AUDIT_TOOL_DIR = path.join(RUNTIME_ROOT, 'AuditRoutes');
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
 const PORT = process.env.PORT || 3003;
 const BROADCAST_PORT = process.env.BROADCAST_PORT || 45000;
 const BROADCAST_INTERVAL = process.env.BROADCAST_INTERVAL || 5000;
@@ -56,7 +71,7 @@ const MAX_UPLOAD_SIZE = process.env.MAX_UPLOAD_SIZE || '10mb';
 // Set up file storage and naming for uploaded files
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, 'uploads/');  // Define where to store the uploaded images
+        cb(null, UPLOADS_DIR);
     },
     filename: (req, file, cb) => {
         cb(null, Date.now() + path.extname(file.originalname));  // Set a unique filename
@@ -82,7 +97,43 @@ const upload = multer({
 const app = express();
 
 // Middleware
-app.use(cors());
+//
+// The admin app is served from a different origin than the API (port 3001 in
+// development, or the same host under /admin in the portable bundle), so
+// cross-origin requests are expected. The allowed origins are restricted to
+// the local addresses the apps actually use: an open CORS policy would let a
+// page on any site call this API with the administrator's session token.
+const ALLOWED_ORIGINS = [
+    /^http:\/\/localhost:\d+$/,
+    /^http:\/\/127\.0\.0\.1:\d+$/,
+    // The admin app on the local network, addressed by IP.
+    /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d+$/,
+    /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d+$/,
+    /^http:\/\/172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}:\d+$/
+];
+
+app.use(cors({
+    origin: (origin, callback) => {
+        // A request without an Origin header is not a cross-origin request
+        // (it is a same-origin call, or a non-browser client such as the
+        // server-side scripts in this repository).
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        const allowed = ALLOWED_ORIGINS.some((pattern) => pattern.test(origin));
+
+        if (allowed) {
+            return callback(null, true);
+        }
+
+        // Not an error: the response is simply sent without the CORS headers,
+        // so the browser refuses to expose it to the calling page.
+        return callback(null, false);
+    },
+    credentials: true
+}));
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
@@ -122,10 +173,11 @@ app.use('/api/uploads/src/Images', (req, res) => {
     res.redirect(302, `/api/uploads${filename}`);
 });
 
-app.use('/api/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/api/uploads', express.static(UPLOADS_DIR));
 app.use('/api/controls', controlsRoutes);
 app.use('/api/signs', signsRoutes);
 app.use('/api/rules', rulesRoutes);
+app.use('/api/audit', questionsAuditRoutes);
 app.use('/api/vehicles', vehiclesRoutes);
 app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
@@ -398,9 +450,31 @@ app.get('/api/server-stats', async (req, res) => {
     }
 });
 
+// Serve client learners test app from /client-test
+app.use('/client-test', express.static(CLIENT_TEST_DIR));
+app.get('/client-test/*', (req, res, next) => {
+    const indexPath = path.join(CLIENT_TEST_DIR, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+        return next();
+    }
+    return res.sendFile(indexPath);
+});
+
 // Serve admin app static files (for portable bundle)
-app.use('/admin', express.static(path.join(__dirname, 'admin-app')));
-app.use(express.static(path.join(__dirname, 'admin-app')));
+app.use('/admin', express.static(ADMIN_APP_DIR));
+app.get('/admin/*', (req, res, next) => {
+    const indexPath = path.join(ADMIN_APP_DIR, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+        return next();
+    }
+    return res.sendFile(indexPath);
+});
+
+// Serve the audit-tool UI from /audit-tool
+app.get('/audit-tool', (req, res) => {
+    res.sendFile(path.join(AUDIT_TOOL_DIR, 'audit-tool.html'));
+});
+app.use('/audit-tool-static', express.static(AUDIT_TOOL_DIR));
 
 // ANSI color codes for terminal output
 const colors = {
@@ -608,6 +682,13 @@ setInterval(async () => {
 const SESSION_TIMEOUT_SECONDS = 45; // Mark as offline if last_seen is older than 45 seconds
 const SESSION_CLEANUP_INTERVAL = 60000; // Run every 60 seconds (1 minute)
 
+// Admin sessions get a much longer idle window. A 45 second timeout suits a
+// tablet that is used for a single learner test, but it would revoke an
+// administrator's session token while they were reading the dashboard. The
+// admin session is what authorises the admin-facing API, so it has to stay
+// alive for a working session.
+const ADMIN_SESSION_TIMEOUT_SECONDS = 30 * 60; // 30 minutes
+
 setInterval(async () => {
     try {
         const result = await db.query(`
@@ -615,7 +696,13 @@ setInterval(async () => {
             SET is_online = false,
                 updated_at = CURRENT_TIMESTAMP
             WHERE is_online = true
-            AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${SESSION_TIMEOUT_SECONDS} seconds'
+            AND (
+                (device_type = 'admin'
+                    AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${ADMIN_SESSION_TIMEOUT_SECONDS} seconds')
+                OR
+                (COALESCE(device_type, '') <> 'admin'
+                    AND last_seen < CURRENT_TIMESTAMP - INTERVAL '${SESSION_TIMEOUT_SECONDS} seconds')
+            )
             RETURNING username, device_id, device_type
         `);
 
@@ -630,4 +717,5 @@ setInterval(async () => {
     }
 }, SESSION_CLEANUP_INTERVAL);
 
-logger.info(`Session cleanup job started - marking sessions offline after ${SESSION_TIMEOUT_SECONDS} seconds of inactivity`);
+logger.info(`Session cleanup job started - marking learner sessions offline after ${SESSION_TIMEOUT_SECONDS} seconds `
+    + `and admin sessions after ${ADMIN_SESSION_TIMEOUT_SECONDS} seconds of inactivity`);

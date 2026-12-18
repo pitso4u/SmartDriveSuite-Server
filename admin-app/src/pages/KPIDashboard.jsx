@@ -33,32 +33,43 @@ export default function KPIDashboard() {
     } catch (error) {
       toast.error('Failed to fetch KPIs');
       console.error('Error fetching KPIs:', error);
-      // Set default empty KPIs to prevent errors
-      setKpis({
-        cashReconciliationAccuracy: 0,
-        paymentCollectionRate: 0,
-        odometerCompletionRate: 0,
-        scheduleAccuracyRate: 0,
-        vehicleUtilizationRate: 0,
-        notificationDeliveryRate: 0,
-        receiptIssuanceRate: 0,
-        bankingCompletionRate: 0,
-        alerts: []
-      });
+      // Nothing could be loaded, so no metric is reportable. Leave the KPI
+      // values null so the cards read "Not tracked" rather than 0%.
+      setKpis({ alerts: [], notTracked: {} });
     } finally {
       setLoading(false);
     }
   };
 
-  const KPICard = ({ title, value, target, unit = '%', icon: Icon, trend, color = 'blue' }) => {
-    const percentage = target ? (value / target) * 100 : 0;
-    const isGood = percentage >= 90;
-    
+  // A metric is reported only when the API could calculate it. A null value
+  // means "Not tracked" - either there were no records for the selected period
+  // or the system has no reliable source for that metric.
+  const isTracked = (value) => value !== null && value !== undefined;
+
+  const KPICard = ({ title, value, target, unit = '%', icon: Icon, trend, color = 'blue', reason }) => {
+    const tracked = isTracked(value);
+    const percentage = target && tracked ? (value / target) * 100 : 0;
+    const validPercentage = Number.isNaN(percentage) ? 0 : Math.min(percentage, 100);
+    const isGood = validPercentage >= 90;
+
+    const colorClasses = {
+      blue: 'bg-blue-100 text-blue-600',
+      green: 'bg-green-100 text-green-600',
+      purple: 'bg-purple-100 text-purple-600',
+      indigo: 'bg-indigo-100 text-indigo-600',
+      orange: 'bg-orange-100 text-orange-600',
+      cyan: 'bg-cyan-100 text-cyan-600',
+      teal: 'bg-teal-100 text-teal-600',
+      emerald: 'bg-emerald-100 text-emerald-600'
+    };
+
+    const [bgClass, textClass] = (colorClasses[color] || colorClasses.blue).split(' ');
+
     return (
       <div className="bg-surface rounded-lg shadow p-6 border border-border">
         <div className="flex items-start justify-between mb-4">
-          <div className={`p-3 rounded-full bg-${color}-100`}>
-            <Icon className={`h-6 w-6 text-${color}-600`} />
+          <div className={`p-3 rounded-full ${bgClass}`}>
+            <Icon className={`h-6 w-6 ${textClass}`} />
           </div>
           {trend && (
             <div className={`flex items-center gap-1 text-sm ${trend > 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -67,28 +78,61 @@ export default function KPIDashboard() {
             </div>
           )}
         </div>
-        
+
         <h3 className="text-sm font-medium text-textSecondary mb-2">{title}</h3>
-        <div className="flex items-baseline gap-2 mb-3">
-          <span className="text-3xl font-bold text-text">{value}</span>
-          <span className="text-sm text-textSecondary">{unit}</span>
-        </div>
-        
-        {target && (
+        {tracked ? (
+          <div className="flex items-baseline gap-2 mb-3">
+            <span className="text-3xl font-bold text-text">{value}</span>
+            <span className="text-sm text-textSecondary">{unit}</span>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <span className="text-xl font-semibold text-textSecondary">Not tracked</span>
+            {reason && (
+              <p className="text-xs text-textSecondary mt-1">{reason}</p>
+            )}
+          </div>
+        )}
+
+        {target && tracked && (
           <div className="space-y-2">
             <div className="flex justify-between text-xs text-textSecondary">
               <span>Target: {target}{unit}</span>
               <span className={isGood ? 'text-green-600' : 'text-red-600'}>
-                {percentage.toFixed(0)}%
+                {Number.isNaN(percentage) ? 0 : percentage.toFixed(0)}%
               </span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
-              <div 
+              <div
                 className={`h-2 rounded-full ${isGood ? 'bg-green-500' : 'bg-red-500'}`}
-                style={{ width: `${Math.min(percentage, 100)}%` }}
+                style={{ width: `${validPercentage}%` }}
               />
             </div>
           </div>
+        )}
+      </div>
+    );
+  };
+
+  // Reason a metric was not reported, if the API explained it.
+  const reasonFor = (metric) => kpis?.notTracked?.[metric];
+
+  // A metric line used in the summary sections.
+  const MetricLine = ({ label, metric, unit = '%', format }) => {
+    const tracked = isTracked(kpis?.[metric]);
+    const reason = reasonFor(metric);
+
+    return (
+      <div className="flex justify-between">
+        <span className="text-sm text-textSecondary">{label}</span>
+        {tracked ? (
+          <span className="text-sm font-medium text-text">
+            {format ? format(kpis[metric]) : `${kpis[metric]}${unit}`}
+          </span>
+        ) : (
+          <span className="text-sm font-medium text-textSecondary" title={reason || 'No data for the selected period'}>
+            Not tracked
+          </span>
         )}
       </div>
     );
@@ -130,75 +174,82 @@ export default function KPIDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <KPICard
             title="Daily Cash Reconciliation"
-            value={kpis?.cashReconciliationAccuracy || 0}
+            value={kpis?.cashReconciliationAccuracy}
             target={100}
             unit="%"
             icon={DollarSign}
             trend={kpis?.cashReconciliationTrend}
             color="green"
+            reason={reasonFor('cashReconciliationAccuracy')}
           />
           <KPICard
             title="Payment Collection Rate"
-            value={kpis?.paymentCollectionRate || 0}
+            value={kpis?.paymentCollectionRate}
             target={100}
             unit="%"
             icon={CheckCircle}
             trend={kpis?.paymentCollectionTrend}
             color="blue"
+            reason={reasonFor('paymentCollectionRate')}
           />
           <KPICard
             title="Daily Odometer Completion"
-            value={kpis?.odometerCompletionRate || 0}
+            value={kpis?.odometerCompletionRate}
             target={100}
             unit="%"
             icon={Car}
             trend={kpis?.odometerCompletionTrend}
             color="purple"
+            reason={reasonFor('odometerCompletionRate')}
           />
           <KPICard
             title="Schedule Accuracy Rate"
-            value={kpis?.scheduleAccuracyRate || 0}
+            value={kpis?.scheduleAccuracyRate}
             target={100}
             unit="%"
             icon={Calendar}
             trend={kpis?.scheduleAccuracyTrend}
             color="indigo"
+            reason={reasonFor('scheduleAccuracyRate')}
           />
           <KPICard
             title="Vehicle Utilization"
-            value={kpis?.vehicleUtilizationRate || 0}
-            target={80}
+            value={kpis?.vehicleUtilizationRate}
             unit="%"
             icon={Activity}
             trend={kpis?.vehicleUtilizationTrend}
             color="orange"
+            reason={reasonFor('vehicleUtilizationRate')}
           />
           <KPICard
             title="Student Notification Delivery"
-            value={kpis?.notificationDeliveryRate || 0}
+            value={kpis?.notificationDeliveryRate}
             target={100}
             unit="%"
             icon={Users}
             trend={kpis?.notificationDeliveryTrend}
             color="cyan"
+            reason={reasonFor('notificationDeliveryRate')}
           />
           <KPICard
             title="Receipt Issuance Rate"
-            value={kpis?.receiptIssuanceRate || 0}
+            value={kpis?.receiptIssuanceRate}
             target={100}
             unit="%"
             icon={CheckCircle}
             trend={kpis?.receiptIssuanceTrend}
             color="teal"
+            reason={reasonFor('receiptIssuanceRate')}
           />
           <KPICard
             title="Banking Completion Rate"
-            value={kpis?.bankingCompletionRate || 0}
+            value={kpis?.bankingCompletionRate}
             target={100}
             unit="%"
             icon={DollarSign}
             trend={kpis?.bankingCompletionTrend}
             color="emerald"
+            reason={reasonFor('bankingCompletionRate')}
           />
         </div>
       </div>
@@ -212,26 +263,74 @@ export default function KPIDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-2">Daily Revenue</h3>
-            <p className="text-3xl font-bold text-text">R{kpis?.dailyRevenue?.toLocaleString() || 0}</p>
-            <p className="text-xs text-textSecondary mt-2">Target: R{kpis?.dailyRevenueTarget?.toLocaleString() || 0}</p>
+            {isTracked(kpis?.dailyRevenue) ? (
+              <>
+                <p className="text-3xl font-bold text-text">R{kpis.dailyRevenue.toLocaleString()}</p>
+                <p className="text-xs text-textSecondary mt-2">
+                  {isTracked(kpis?.dailyRevenueTarget)
+                    ? `Target: R${kpis.dailyRevenueTarget.toLocaleString()}`
+                    : 'No revenue target configured'}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-semibold text-textSecondary">Not tracked</p>
+                <p className="text-xs text-textSecondary mt-2">
+                  {reasonFor('dailyRevenue') || 'No revenue recorded for the selected period'}
+                </p>
+              </>
+            )}
           </div>
-          
+
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-2">Outstanding Balance</h3>
-            <p className="text-3xl font-bold text-red-600">R{kpis?.outstandingBalance?.toLocaleString() || 0}</p>
-            <p className="text-xs text-textSecondary mt-2">{kpis?.outstandingCount || 0} accounts</p>
+            {isTracked(kpis?.outstandingBalance) ? (
+              <>
+                <p className="text-3xl font-bold text-red-600">R{kpis.outstandingBalance.toLocaleString()}</p>
+                <p className="text-xs text-textSecondary mt-2">{kpis.outstandingCount || 0} accounts</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-semibold text-textSecondary">Not tracked</p>
+                <p className="text-xs text-textSecondary mt-2">
+                  {reasonFor('outstandingBalance') || 'No enrollment records for the selected period'}
+                </p>
+              </>
+            )}
           </div>
-          
+
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-2">Average Transaction</h3>
-            <p className="text-3xl font-bold text-text">R{kpis?.avgTransactionValue?.toLocaleString() || 0}</p>
-            <p className="text-xs text-textSecondary mt-2">Per student</p>
+            {isTracked(kpis?.avgTransactionValue) ? (
+              <>
+                <p className="text-3xl font-bold text-text">R{kpis.avgTransactionValue.toLocaleString()}</p>
+                <p className="text-xs text-textSecondary mt-2">Per student</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-semibold text-textSecondary">Not tracked</p>
+                <p className="text-xs text-textSecondary mt-2">
+                  {reasonFor('avgTransactionValue') || 'No payments for the selected period'}
+                </p>
+              </>
+            )}
           </div>
-          
+
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-2">Package Conversion</h3>
-            <p className="text-3xl font-bold text-text">{kpis?.packageConversionRate || 0}%</p>
-            <p className="text-xs text-textSecondary mt-2">Single → Package</p>
+            {isTracked(kpis?.packageConversionRate) ? (
+              <>
+                <p className="text-3xl font-bold text-text">{kpis.packageConversionRate}%</p>
+                <p className="text-xs text-textSecondary mt-2">Single → Package</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-semibold text-textSecondary">Not tracked</p>
+                <p className="text-xs text-textSecondary mt-2">
+                  {reasonFor('packageConversionRate') || 'No enrollments for the selected period'}
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -246,54 +345,27 @@ export default function KPIDashboard() {
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-4">Schedule Management</h3>
             <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Advanced Booking Rate</span>
-                <span className="text-sm font-medium text-text">{kpis?.advancedBookingRate || 0}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Schedule Changes</span>
-                <span className="text-sm font-medium text-text">{kpis?.scheduleChangeFrequency || 0}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Avg Response Time</span>
-                <span className="text-sm font-medium text-text">{kpis?.avgResponseTime || 0}min</span>
-              </div>
+              <MetricLine label="Advanced Booking Rate" metric="advancedBookingRate" />
+              <MetricLine label="Schedule Changes" metric="scheduleChangeFrequency" unit="" />
+              <MetricLine label="Avg Response Time" metric="avgResponseTime" unit="min" />
             </div>
           </div>
 
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-4">Vehicle Tracking</h3>
             <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Missing Entries</span>
-                <span className="text-sm font-medium text-text">{kpis?.missingOdometerEntries || 0}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Idle Time Reduction</span>
-                <span className="text-sm font-medium text-text">{kpis?.idleTimeReduction || 0}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Maintenance On-Time</span>
-                <span className="text-sm font-medium text-text">{kpis?.maintenanceOnTime || 0}%</span>
-              </div>
+              <MetricLine label="Missing Entries" metric="missingOdometerEntries" unit="" />
+              <MetricLine label="Idle Time Reduction" metric="idleTimeReduction" />
+              <MetricLine label="Maintenance On-Time" metric="maintenanceOnTime" />
             </div>
           </div>
 
           <div className="bg-surface rounded-lg shadow p-6 border border-border">
             <h3 className="text-sm font-medium text-textSecondary mb-4">Quality &amp; Service</h3>
             <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Data Accuracy</span>
-                <span className="text-sm font-medium text-text">{kpis?.dataAccuracy || 0}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Student Satisfaction</span>
-                <span className="text-sm font-medium text-text">{kpis?.studentSatisfaction || 0}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-textSecondary">Complaint Resolution</span>
-                <span className="text-sm font-medium text-text">{kpis?.complaintResolutionTime || 0}hrs</span>
-              </div>
+              <MetricLine label="Data Accuracy" metric="dataAccuracy" />
+              <MetricLine label="Student Satisfaction" metric="studentSatisfaction" />
+              <MetricLine label="Complaint Resolution" metric="complaintResolutionTime" unit="hrs" />
             </div>
           </div>
         </div>
