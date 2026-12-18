@@ -52,3 +52,6 @@ Thumbs.db
 __pycache__/
 *.pyc
 pdf_converter_env/
+
+# Puppeteer/dark-mode audit scratch output
+admin-app/.darkmode-check/

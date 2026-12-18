@@ -1,0 +1,94 @@
+version: '3.8'
+
+services:
+  # Dedicated PostgreSQL for SmartDrive (restricted user: smartdrive_user)
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartdrive-postgres
+    restart: unless-stopped
+    env_file: .env.production
+    # The postgres image automatically reads POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD
+    # from the environment, so we don't need explicit overrides here.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartdrive_user -d smartdrivesuite"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smartdrive-network
+    # NOTE: 5432 intentionally NOT published to the host.
+    # MemoryConnect and SmartDrive keep separate Postgres instances,
+    # and the app connects over the internal Docker network only.
+
+  # SmartDrive API server (Node.js/Express, port 3003, UDP 45000 discovery)
+  smartdrive-server:
+    build: .
+    container_name: smartdrive-server
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DB_HOST: postgres
+    ports:
+      - "3003:3003"
+      - "45000:45000/udp"
+    volumes:
+      - uploads-data:/app/uploads
+      - logs-data:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3003/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels:
+      - "traefik.enable=true"
+      # API host: api.smartdrive.memoryconnect.co.za
+      - "traefik.http.routers.smartdrive-api.rule=Host(`api.smartdrive.memoryconnect.co.za`)"
+      - "traefik.http.routers.smartdrive-api.entrypoints=websecure"
+      - "traefik.http.routers.smartdrive-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.smartdrive-api.loadbalancer.server.port=3003"
+      # Redirect plain HTTP to HTTPS for this router (global redirect handles this, but this ensures)
+      - "traefik.http.routers.smartdrive-api.middlewares=smartdrive-https-redirect"
+      - "traefik.http.middlewares.smartdrive-https-redirect.redirectscheme.scheme=https"
+    networks:
+      - smartdrive-network
+
+  # Traefik reverse proxy with Let's Encrypt HTTPS
+  traefik:
+    image: traefik:v2.11
+    container_name: smartdrive-traefik
+    restart: unless-stopped
+    command:
+      - "--api.dashboard=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=smartdrive-network"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.email=admin@memoryconnect.co.za"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - letsencrypt-data:/letsencrypt
+    networks:
+      - smartdrive-network
+
+networks:
+  smartdrive-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  uploads-data:
+  logs-data:
+  letsencrypt-data:
